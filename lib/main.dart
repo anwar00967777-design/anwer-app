@@ -145,6 +145,7 @@ class MikroTikApi {
     }
   }
 
+  // ✅ دالة محدثة تدعم RouterOS v6 و v7
   static Future<Map<String, dynamic>> getProfiles({
     required String ip, required String user, required String pass,
     bool useHotspot = false,
@@ -152,8 +153,32 @@ class MikroTikApi {
     _RosConnection? conn;
     try {
       conn = await _RosConnection.connect(ip, 8728, user, pass);
-      final path = useHotspot ? '/ip/hotspot/user/profile/print' : '/user-manager/profile/print';
-      final res = await conn.sendCommand([path]);
+
+      // تحديد المسارات الصحيحة حسب إصدار RouterOS
+      final List<String> paths = useHotspot
+          ? ['/ip/hotspot/user/profile/print']
+          : [
+              '/tool/user-manager/profile/print', // RouterOS v6 (الإصدار لديك 6.49.23)
+              '/user-manager/profile/print',       // RouterOS v7 (احتياطي)
+            ];
+
+      List<List<String>> res = [];
+      String usedPath = '';
+      bool foundData = false;
+
+      for (final path in paths) {
+        res = await conn.sendCommand([path]);
+        // إذا وجدنا أي عنصر '!re' نعتبر المسار صحيحاً ونتوقف
+        final hasData = res.any((s) => s.isNotEmpty && s.first == '!re');
+        if (hasData) {
+          usedPath = path;
+          foundData = true;
+          break;
+        }
+        // إذا كان المسار خاطئاً، الراوتر قد يعيد '!trap' أو '!done' فارغاً
+        usedPath = path;
+      }
+
       final profiles = <String>[];
       for (final s in res) {
         if (s.isNotEmpty && s.first == '!re') {
@@ -165,7 +190,14 @@ class MikroTikApi {
           }
         }
       }
-      return {'success': true, 'profiles': profiles, 'message': 'تم جلب ${profiles.length} باقة'};
+
+      return {
+        'success': true,
+        'profiles': profiles,
+        'message': foundData
+            ? 'تم جلب ${profiles.length} باقة'
+            : 'تم الاتصال بالراوتر ولكن لا توجد باقات في المسار: $usedPath',
+      };
     } catch (e) {
       return {'success': false, 'message': e.toString()};
     } finally {
@@ -173,6 +205,7 @@ class MikroTikApi {
     }
   }
 
+  // ✅ دالة محدثة لإنشاء المستخدمين تدعم RouterOS v6 و v7
   static Future<Map<String, dynamic>> createUsers({
     required String ip, required String user, required String pass,
     required String profile, required List<Map<String, String>> users,
@@ -181,9 +214,30 @@ class MikroTikApi {
     _RosConnection? conn;
     try {
       conn = await _RosConnection.connect(ip, 8728, user, pass);
-      final addPath = useHotspot ? '/ip/hotspot/user/add' : '/user-manager/user/add';
+
+      // المسارات لإنشاء المستخدم
+      final List<String> addPaths = useHotspot
+          ? ['/ip/hotspot/user/add']
+          : [
+              '/tool/user-manager/user/add', // RouterOS v6
+              '/user-manager/user/add',       // RouterOS v7
+            ];
+
+      String addPath = addPaths.first;
+      if (!useHotspot) {
+        // اختبار المسار الصحيح بجلب أول مستخدم
+        for (final p in addPaths) {
+          final testRes = await conn.sendCommand([
+            p.replaceAll('/add', '/print'), '?name=__test__',
+          ]);
+          final isTrap = testRes.any((s) => s.isNotEmpty && s.first == '!trap');
+          if (!isTrap) { addPath = p; break; }
+        }
+      }
+
       int ok = 0;
       String lastError = '';
+
       for (final u in users) {
         final words = <String>[
           addPath,
@@ -203,6 +257,7 @@ class MikroTikApi {
         }
         if (!trapped) ok++;
       }
+
       if (ok == 0 && lastError.isNotEmpty) {
         return {'success': false, 'message': 'فشل الإنشاء: $lastError'};
       }
