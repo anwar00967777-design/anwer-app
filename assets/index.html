@@ -85,7 +85,15 @@ body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
   <div class="header"><h2 id="templateScreenTitle">إنشاء قالب جديد</h2><i class="fa-solid fa-arrow-right" style="color:#3B82F6;cursor:pointer" onclick="showScreen('dashboard-screen')"></i></div>
   <div class="control-panel">
     <div class="row-inputs"><div style="flex:100%"><label>اسم القالب</label><input type="text" id="templateName" placeholder="مثال: باقة 200"></div></div>
-    <div class="row-inputs"><div style="flex:100%"><label>ارفع صورة تصميم الكرت</label><input type="file" id="cardBgInput" accept="image/*" onchange="loadCardBg(event)"></div></div>
+
+    <div class="row-inputs">
+      <div style="flex:100%">
+        <label>ارفع صورة تصميم الكرت</label>
+        <button type="button" class="btn-action" style="background:#334155;border:1px solid #475569;margin-bottom:6px" onclick="pickCardImage()">اختيار صورة</button>
+        <input type="file" id="cardBgInput" accept="image/*" style="display:none" onchange="loadCardBg(event)">
+      </div>
+    </div>
+
     <div class="row-inputs">
       <div><label>عدد الأعمدة</label><input type="number" id="templateColsInput" value="4" min="1" max="6"></div>
       <div><label>عدد الصفوف</label><input type="number" id="templateRowsInput" value="15" min="1" max="20"></div>
@@ -228,6 +236,20 @@ function generateRandomNumber(len){
 }
 
 function openTemplateManager(){showScreen('template-screen');cancelEdit();renderSavedTemplates()}
+
+async function pickCardImage(){
+  if(window.MikroBridge){
+    let res=await callNative('pick_image',{});
+    if(res && res.success){
+      currentBgUrl='data:'+(res.mime||'image/png')+';base64,'+res.base64;
+      updatePreview();
+    }else if(res && res.message){
+      alert(res.message);
+    }
+  }else{
+    document.getElementById('cardBgInput').click();
+  }
+}
 
 function loadCardBg(event){
   const file=event.target.files[0];
