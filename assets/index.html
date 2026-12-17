@@ -20,6 +20,7 @@ h1{font-size:28px;margin-bottom:5px}
 .remember-me{display:flex;align-items:center;gap:8px;margin-bottom:18px;cursor:pointer}
 .remember-me input{width:18px;height:18px;accent-color:#3B82F6}
 .btn-login{width:100%;padding:14px;background:#3B82F6;color:#fff;border:none;border-radius:10px;font-size:17px;font-weight:bold;cursor:pointer}
+.btn-login:disabled{opacity:.7}
 .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;background:#1E293B;padding:14px;border-radius:15px}
 .header h2{font-size:17px}
 .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}
@@ -150,24 +151,50 @@ let nativeResolver=null;
 window.onload=function(){
   let saved=localStorage.getItem('anwerNetLogin');
   if(saved){
-    let d=JSON.parse(saved);
-    document.getElementById('routerIp').value=d.ip||'192.168.88.1';
-    document.getElementById('username').value=d.user||'admin';
-    document.getElementById('password').value=d.pass||'';
-    document.getElementById('rememberMe').checked=true;
+    try{
+      let d=JSON.parse(saved);
+      document.getElementById('routerIp').value=d.ip||'192.168.88.1';
+      document.getElementById('username').value=d.user||'admin';
+      document.getElementById('password').value=d.pass||'';
+      document.getElementById('rememberMe').checked=true;
+    }catch(e){}
   }
   updatePreview();
 };
 
-function login(){
-  let ip=document.getElementById('routerIp').value;
-  let user=document.getElementById('username').value;
+// ✅ دالة الدخول المحدثة: تتحقق من البيانات وتختبر الاتصال الفعلي بالراوتر
+async function login(){
+  let ip=document.getElementById('routerIp').value.trim();
+  let user=document.getElementById('username').value.trim();
   let pass=document.getElementById('password').value;
+
+  if(!ip || !user){
+    alert('الرجاء إدخال عنوان IP الراوتر واسم المستخدم');
+    return;
+  }
+
+  let btn=document.querySelector('.btn-login');
+  btn.innerText='جاري الاتصال بالراوتر...';
+  btn.disabled=true;
+
+  let res=await callNative('test_connection',{ip,user,pass});
+
+  btn.innerText='دخول';
+  btn.disabled=false;
+
+  if(!res.success){
+    alert(res.message || 'فشل الاتصال بالراوتر. تأكد من الاتصال بشبكة الواي فاي وتشغيل خدمة API');
+    return;
+  }
+
   if(document.getElementById('rememberMe').checked){
     localStorage.setItem('anwerNetLogin',JSON.stringify({ip,user,pass}));
-  }else localStorage.removeItem('anwerNetLogin');
+  }else{
+    localStorage.removeItem('anwerNetLogin');
+  }
   showScreen('dashboard-screen');
 }
+
 function logout(){showScreen('login-screen')}
 function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active')}
 
@@ -401,9 +428,9 @@ function generatePreview(){
 }
 
 async function fetchProfiles(){
-  let login=getLoginData();if(!login){alert('سجل الدخول أولاً');return}
+  let loginData=getLoginData();if(!loginData){alert('سجل الدخول أولاً');return}
   let useHotspot=document.getElementById('useHotspotChk').checked;
-  let res=await callNative('get_profiles',{ip:login.ip,user:login.user,pass:login.pass,useHotspot});
+  let res=await callNative('get_profiles',{ip:loginData.ip,user:loginData.user,pass:loginData.pass,useHotspot});
   if(!res.success){alert(res.message||'فشل جلب الباقات');return}
   let profiles=res.profiles||[];
   let dl=document.getElementById('profileList');dl.innerHTML=profiles.map(p=>`<option value="${p}">`).join('');
@@ -415,11 +442,11 @@ async function sendUsersToRouter(){
   let tpl=getSelectedTemplate();if(!tpl){alert('اختر قالباً أولاً');return}
   let total=parseInt(document.getElementById('totalCardsInput').value)||1;
   if(currentBatchUsers.length!==total){if(!generateBatch())return}
-  let login=getLoginData();if(!login){alert('سجل الدخول أولاً');return}
+  let loginData=getLoginData();if(!loginData){alert('سجل الدخول أولاً');return}
   let profile=document.getElementById('packageInput').value||'default';
   let useHotspot=document.getElementById('useHotspotChk').checked;
   if(!confirm(`سيتم إنشاء ${currentBatchUsers.length} مستخدم في ${useHotspot?'Hotspot':'User Manager'} بباقة ${profile}. متابعة؟`))return;
-  let res=await callNative('create_users',{ip:login.ip,user:login.user,pass:login.pass,profile,users:currentBatchUsers,useHotspot});
+  let res=await callNative('create_users',{ip:loginData.ip,user:loginData.user,pass:loginData.pass,profile,users:currentBatchUsers,useHotspot});
   alert(res.message||(res.success?'تم الإنشاء':'فشل الإنشاء'));
 }
 
