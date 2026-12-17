@@ -24,15 +24,16 @@ jobs:
         flutter-version: '3.16.5'
         channel: 'stable'
 
-    - name: Generate Android project and enable Internet
+    - name: Generate Android project
       run: |
         flutter create --project-name anwer_app --platforms=android /tmp/anwer_app
         cp -r /tmp/anwer_app/android ./android
-        # تعديل compileSdkVersion و targetSdkVersion إلى 34
+
+    - name: Fix SDK versions and permissions
+      run: |
         sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 34/' android/app/build.gradle
         sed -i 's/targetSdkVersion flutter.targetSdkVersion/targetSdkVersion 34/' android/app/build.gradle
-        # إضافة صلاحية الإنترنت والسماح بالاتصال غير المشفر
-        sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
+        sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>\n    <application android:usesCleartextTraffic="true"|' android/app/src/main/AndroidManifest.xml
 
     - name: Get dependencies
       run: flutter pub get
