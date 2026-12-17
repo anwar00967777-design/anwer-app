@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -39,7 +40,29 @@ class _WebAppScreenState extends State<WebAppScreen> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(const Color(0xFF0F172A))
       ..addJavaScriptChannel('MikroBridge', onMessageReceived: _handleJsMessage)
+      ..setOnShowFileSelector(_handleFileSelector)
       ..loadFlutterAsset('assets/index.html');
+  }
+
+  // ✅ حل مشكلة اختيار الملفات
+  Future<List<String>> _handleFileSelector(FileSelectorParams params) async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        allowMultiple: params.mode == FileSelectorMode.openMultiple,
+        withData: false,
+      );
+      if (result == null) return [];
+      final uris = <String>[];
+      for (final file in result.files) {
+        if (file.path != null) {
+          uris.add(Uri.file(file.path!).toString());
+        }
+      }
+      return uris;
+    } catch (e) {
+      return [];
+    }
   }
 
   Future<void> _handleJsMessage(JavaScriptMessage message) async {
