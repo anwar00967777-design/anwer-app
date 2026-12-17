@@ -28,6 +28,10 @@ jobs:
       run: |
         flutter create --project-name anwer_app --platforms=android /tmp/anwer_app
         cp -r /tmp/anwer_app/android ./android
+        # تعديل compileSdkVersion و targetSdkVersion إلى 34
+        sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 34/' android/app/build.gradle
+        sed -i 's/targetSdkVersion flutter.targetSdkVersion/targetSdkVersion 34/' android/app/build.gradle
+        # إضافة صلاحية الإنترنت والسماح بالاتصال غير المشفر
         sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
 
     - name: Get dependencies
