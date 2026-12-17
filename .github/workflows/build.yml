@@ -24,9 +24,9 @@ jobs:
         flutter-version: '3.16.5'
         channel: 'stable'
 
-    - name: Generate Android project
+    - name: Generate Android project and enable Internet
       run: |
-        flutter create --platforms=android --project-name anwer_app /tmp/anwer_app
+        flutter create --project-name anwer_app --platforms=android /tmp/anwer_app
         cp -r /tmp/anwer_app/android ./android
         sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
 
