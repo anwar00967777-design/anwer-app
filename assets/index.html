@@ -56,6 +56,26 @@ body.exporting-pdf{overflow:hidden!important;width:210mm}
 body.exporting-pdf .a4-paper{transform:scale(1)!important;margin-bottom:0!important;page-break-after:always}
 body.exporting-pdf .preview-note{display:none!important}
 body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
+
+/* نافذة الاختيار المنبثقة */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:2000;align-items:center;justify-content:center;padding:15px}
+.modal-box{background:#1E293B;border:1px solid #475569;border-radius:15px;width:100%;max-width:400px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.8)}
+.modal-header{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid #334155;background:#0F172A}
+.modal-header h3{font-size:16px;color:#fff}
+.modal-close{background:none;border:none;color:#EF4444;font-size:20px;cursor:pointer;font-weight:bold}
+.modal-body{padding:12px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.picker-item{display:flex;align-items:center;gap:10px;background:#334155;border:1px solid #475569;border-radius:10px;padding:10px 12px;cursor:pointer;color:#fff;text-align:right}
+.picker-item:active{background:#475569}
+.picker-item img{width:60px;height:38px;object-fit:cover;border-radius:5px;border:1px solid #94A3B8}
+.picker-item-info{flex:1}
+.picker-item-info strong{font-size:15px;display:block}
+.picker-item-info span{font-size:11px;color:#CBD5E1}
+
+/* صندوق اختيار الباقة */
+.profile-select-box{flex:1;display:flex;align-items:center;justify-content:space-between;background:#334155;border:1px solid #475569;border-radius:8px;padding:11px 12px;cursor:pointer;user-select:none}
+.profile-select-box:active{background:#475569}
+.profile-select-box span:first-child{font-size:14px;color:#fff}
+.profile-select-box span:last-child{font-size:14px;color:#94A3B8}
 </style>
 </head>
 <body>
@@ -98,10 +118,15 @@ body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
       <div><label>عدد الأعمدة</label><input type="number" id="templateColsInput" value="4" min="1" max="6"></div>
       <div><label>عدد الصفوف</label><input type="number" id="templateRowsInput" value="15" min="1" max="20"></div>
     </div>
+
     <div class="row-inputs">
       <div><label>طول اسم المستخدم</label><input type="number" id="templateUsernameLength" value="9" min="4" max="15" onchange="updatePreview()"></div>
-      <div><label>نص قبل تاريخ الطباعة</label><input type="text" id="datePrefixInput" value="طباعة: " oninput="updatePreview()"></div>
+      <div>
+        <label>القوالب المحفوظة</label>
+        <button type="button" onclick="openSavedTemplatesModal()" style="width:100%;padding:11px;border-radius:8px;border:1px solid #475569;background:#334155;color:#fff;text-align:center;font-size:14px;cursor:pointer;font-weight:bold;">القوالب</button>
+      </div>
     </div>
+
     <div class="row-inputs">
       <div><label>حجم خط الأرقام</label><input type="number" id="fontSizeInput" value="6" min="1" max="50" oninput="updatePreview()"></div>
       <div><label>حجم خط التاريخ</label><input type="number" id="dateFontSizeInput" value="4" min="1" max="50" oninput="updatePreview()"></div>
@@ -121,18 +146,33 @@ body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
 <div id="print-screen" class="screen">
   <div class="header"><h2>معاينة وطباعة A4</h2><i class="fa-solid fa-arrow-right" style="color:#3B82F6;cursor:pointer" onclick="showScreen('dashboard-screen')"></i></div>
   <div class="control-panel">
-    <div class="row-inputs"><div style="flex:100%"><label>اختر القالب</label><select id="selectTemplatePrint" onchange="resetPreview()"></select></div></div>
+
+    <div class="row-inputs">
+      <div style="flex:100%">
+        <label>اختر القالب من القوالب المحفوظة</label>
+        <button type="button" id="templatePickerBtn" onclick="openTemplatePicker()" style="width:100%;padding:12px;border-radius:8px;border:1px solid #475569;background:#334155;color:#fff;text-align:center;font-size:14px;cursor:pointer;">
+          -- اضغط لاختيار القالب --
+        </button>
+        <input type="hidden" id="selectTemplatePrint" value="">
+      </div>
+    </div>
+
     <div class="row-inputs">
       <div><label>إجمالي الكروت</label><input type="number" id="totalCardsInput" value="60" min="1" onchange="resetPreview()"></div>
       <div>
         <label>الباقة (Profile)</label>
         <div style="display:flex;gap:5px">
-          <input type="text" id="packageInput" value="default" list="profileList" style="flex:1">
-          <datalist id="profileList"></datalist>
-          <button onclick="fetchProfiles()" style="padding:0 10px;background:#3B82F6;color:#fff;border:none;border-radius:8px" title="جلب الباقات"><i class="fa-solid fa-sync"></i></button>
+          <!-- ✅ صندوق الباقة المحسن: لا يفتح لوحة المفاتيح وعند الضغط يفتح قائمة الباقات -->
+          <input type="hidden" id="packageInput" value="default">
+          <div class="profile-select-box" onclick="openProfilePicker()">
+            <span id="packageDisplay">default</span>
+            <span>▼</span>
+          </div>
+          <button type="button" onclick="fetchProfiles()" style="padding:0 12px;background:#3B82F6;color:#fff;border:none;border-radius:8px" title="جلب الباقات من الراوتر"><i class="fa-solid fa-sync"></i></button>
         </div>
       </div>
     </div>
+
     <div class="row-inputs"><div style="flex:100%"><label>نمط الكرت</label><select id="cardFormatInput" onchange="resetPreview()"><option value="username_only">اسم مستخدم فقط</option><option value="username_password">اسم مستخدم + كلمة سر</option></select></div></div>
     <div class="row-inputs">
       <div><label>البادئة</label><input type="text" id="prefixText" placeholder="مثال: 2"></div>
@@ -149,12 +189,23 @@ body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
   </div>
 </div>
 
+<div id="customModal" class="modal-overlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 id="modalTitle">اختر</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
+
 <script>
 let templates=JSON.parse(localStorage.getItem('anwerNetTemplates'))||[];
 let currentBgUrl="",editingTemplateId=null;
 let dataPos={x:50,y:48,scale:.6},datePos={x:50,y:78,scale:.35};
 let currentBatchUsers=[];
 let nativeResolver=null;
+let routerProfiles=[];
 
 window.onload=function(){
   let saved=localStorage.getItem('anwerNetLogin');
@@ -167,8 +218,14 @@ window.onload=function(){
       document.getElementById('rememberMe').checked=true;
     }catch(e){}
   }
+  setPackageValue(document.getElementById('packageInput').value || 'default');
   updatePreview();
 };
+
+function setPackageValue(val){
+  document.getElementById('packageInput').value = val;
+  document.getElementById('packageDisplay').innerText = val || 'اختر الباقة';
+}
 
 async function login(){
   let ip=document.getElementById('routerIp').value.trim();
@@ -226,6 +283,15 @@ window.onRouterResponse=function(res){
   if(nativeResolver){const r=nativeResolver;nativeResolver=null;r(res)}
 };
 
+function openModal(title,html){
+  document.getElementById('modalTitle').innerText=title;
+  document.getElementById('modalBody').innerHTML=html;
+  document.getElementById('customModal').style.display='flex';
+}
+function closeModal(){
+  document.getElementById('customModal').style.display='none';
+}
+
 function getTodayFormatted(){
   let d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
   return `${y}/${m}/${day}`;
@@ -236,6 +302,31 @@ function generateRandomNumber(len){
 }
 
 function openTemplateManager(){showScreen('template-screen');cancelEdit();renderSavedTemplates()}
+
+function openSavedTemplatesModal(){
+  if(templates.length===0){
+    openModal('القوالب المحفوظة','<p style="color:#94A3B8;text-align:center;padding:15px">لا توجد قوالب محفوظة حتى الآن.</p>');
+    return;
+  }
+  let html='';
+  templates.forEach(t=>{
+    let selected = (t.id === editingTemplateId);
+    html += `
+      <div class="picker-item" style="${selected?'border-color:#3B82F6;background:#1E3A5F':''}" onclick="chooseTemplateForEdit('${t.id}')">
+        <div class="picker-item-info" style="margin:0">
+          <strong>${t.name}</strong>
+        </div>
+        ${selected?'<i class="fa-solid fa-check" style="color:#10B981"></i>':''}
+      </div>
+    `;
+  });
+  openModal('اختر القالب', html);
+}
+
+function chooseTemplateForEdit(id){
+  closeModal();
+  editTemplate(id);
+}
 
 async function pickCardImage(){
   if(window.MikroBridge){
@@ -265,7 +356,7 @@ function updatePreview(){
   if(!card)return;
   let len=parseInt(document.getElementById('templateUsernameLength').value)||9;
   let num=generateRandomNumber(len);
-  let dateText=(document.getElementById('datePrefixInput').value||'')+getTodayFormatted();
+  let dateText=getTodayFormatted();
   card.innerHTML=`
     ${currentBgUrl?`<img src="${currentBgUrl}" class="card-bg-img">`:''}
     <div class="data-overlay" id="drag-data" style="top:${dataPos.y}%;left:${dataPos.x}%;transform:translate(-50%,-50%) scale(${dataPos.scale})">${num}</div>
@@ -326,7 +417,6 @@ function saveNewTemplate(){
     cols:parseInt(document.getElementById('templateColsInput').value)||4,
     rows:parseInt(document.getElementById('templateRowsInput').value)||15,
     usernameLength:parseInt(document.getElementById('templateUsernameLength').value)||9,
-    datePrefix:document.getElementById('datePrefixInput').value,
     dataX:dataPos.x,dataY:dataPos.y,dataScale:dataPos.scale,
     dateX:datePos.x,dateY:datePos.y,dateScale:datePos.scale
   };
@@ -344,7 +434,6 @@ function editTemplate(id){
   document.getElementById('templateColsInput').value=t.cols;
   document.getElementById('templateRowsInput').value=t.rows;
   document.getElementById('templateUsernameLength').value=t.usernameLength;
-  document.getElementById('datePrefixInput').value=t.datePrefix??'طباعة: ';
   currentBgUrl=t.bgUrl;
   dataPos={x:t.dataX??50,y:t.dataY??48,scale:t.dataScale??.6};
   datePos={x:t.dateX??50,y:t.dateY??78,scale:t.dateScale??.35};
@@ -365,7 +454,6 @@ function cancelEdit(){
   document.getElementById('templateColsInput').value='4';
   document.getElementById('templateRowsInput').value='15';
   document.getElementById('templateUsernameLength').value='9';
-  document.getElementById('datePrefixInput').value='طباعة: ';
   document.getElementById('fontSizeInput').value='6';
   document.getElementById('dateFontSizeInput').value='4';
   document.getElementById('saveBtn').innerHTML='<i class="fa-solid fa-floppy-disk"></i> حفظ القالب';
@@ -389,12 +477,84 @@ function renderSavedTemplates(){
   });
 }
 
+// ================== شاشة الطباعة ==================
 function openPrintScreen(){
   showScreen('print-screen');
-  let select=document.getElementById('selectTemplatePrint');select.innerHTML='';
-  if(templates.length===0){let o=document.createElement('option');o.value='';o.text='-- لا توجد قوالب --';select.appendChild(o)}
-  else templates.forEach(t=>{let o=document.createElement('option');o.value=t.id;o.text=t.name;select.appendChild(o)});
+  updateTemplateButtonText();
   resetPreview();
+  let loginData=getLoginData();
+  if(loginData && routerProfiles.length===0){
+    fetchProfiles(true);
+  }
+}
+
+function updateTemplateButtonText(){
+  let id=document.getElementById('selectTemplatePrint').value;
+  let btn=document.getElementById('templatePickerBtn');
+  let t=templates.find(x=>x.id===id);
+  if(t){
+    btn.innerText='القالب الحالي: '+t.name+' (اضغط للتغيير)';
+    btn.style.borderColor='#3B82F6';
+  }else{
+    btn.innerText='-- اضغط لاختيار القالب --';
+    btn.style.borderColor='#475569';
+  }
+}
+
+function openTemplatePicker(){
+  if(templates.length===0){
+    alert('لا توجد قوالب محفوظة. اذهب إلى "إدارة القوالب" وأضف قالباً أولاً.');
+    return;
+  }
+  let html='';
+  templates.forEach(t=>{
+    let selected=t.id===document.getElementById('selectTemplatePrint').value;
+    html+=`
+      <div class="picker-item" style="${selected?'border-color:#3B82F6;background:#1E3A5F':''}" onclick="chooseTemplate('${t.id}')">
+        <img src="${t.bgUrl}">
+        <div class="picker-item-info">
+          <strong>${t.name}</strong>
+          <span>${t.cols} أعمدة × ${t.rows} صفوف | طول الرقم: ${t.usernameLength}</span>
+        </div>
+        ${selected?'<i class="fa-solid fa-check" style="color:#10B981"></i>':''}
+      </div>
+    `;
+  });
+  openModal('اختر القالب من القوالب المحفوظة',html);
+}
+
+function chooseTemplate(id){
+  document.getElementById('selectTemplatePrint').value=id;
+  updateTemplateButtonText();
+  closeModal();
+  resetPreview();
+}
+
+function openProfilePicker(){
+  let html='';
+  if(routerProfiles.length===0){
+    html+=`<p style="color:#F59E0B;text-align:center;font-size:13px;margin-bottom:10px;">لا توجد باقات مجلوبة من الراوتر بعد.<br>اضغط على زر جلب الباقات بالأسفل.</p>`;
+  }
+  routerProfiles.forEach(p=>{
+    let selected=document.getElementById('packageInput').value===p;
+    html+=`
+      <div class="picker-item" style="${selected?'border-color:#3B82F6;background:#1E3A5F':''}" onclick="chooseProfile('${p}')">
+        <div class="picker-item-info" style="margin:0"><strong>${p}</strong></div>
+        ${selected?'<i class="fa-solid fa-check" style="color:#10B981"></i>':''}
+      </div>
+    `;
+  });
+  html+=`
+    <button class="btn-action" style="background:#3B82F6;margin-top:8px" onclick="closeModal();fetchProfiles();">
+      <i class="fa-solid fa-sync"></i> جلب الباقات من الراوتر
+    </button>
+  `;
+  openModal('اختر الباقة (Profile)',html);
+}
+
+function chooseProfile(p){
+  setPackageValue(p);
+  closeModal();
 }
 
 function resetPreview(){
@@ -425,7 +585,7 @@ function generateBatch(){
 
 function generatePreview(){
   let tpl=getSelectedTemplate();
-  if(!tpl){alert('اختر قالباً أولاً');return}
+  if(!tpl){alert('اختر قالباً أولاً من الأعلى');return}
   if(!generateBatch())return;
   document.getElementById('print-screen').classList.add('preview-mode');
   let area=document.getElementById('a4-preview-area');area.innerHTML='';
@@ -433,7 +593,7 @@ function generatePreview(){
   let cols=parseInt(tpl.cols)||4,rows=parseInt(tpl.rows)||15;
   let per=cols*rows,totalPages=Math.ceil(total/per);
   let format=document.getElementById('cardFormatInput').value;
-  let dateText=(tpl.datePrefix||'')+getTodayFormatted();
+  let dateText=getTodayFormatted();
   let page=document.createElement('div');page.className='a4-paper';
   page.style.gridTemplateColumns=`repeat(${cols},1fr)`;page.style.gridTemplateRows=`repeat(${rows},1fr)`;
   for(let i=0;i<per&&i<total;i++){
@@ -448,15 +608,30 @@ function generatePreview(){
   note.innerText=`معاينة الصفحة 1 من ${totalPages}`;area.appendChild(note);
 }
 
-async function fetchProfiles(){
-  let loginData=getLoginData();if(!loginData){alert('سجل الدخول أولاً');return}
+async function fetchProfiles(silent=false){
+  let loginData=getLoginData();
+  if(!loginData){if(!silent)alert('سجل الدخول أولاً');return}
   let useHotspot=document.getElementById('useHotspotChk').checked;
   let res=await callNative('get_profiles',{ip:loginData.ip,user:loginData.user,pass:loginData.pass,useHotspot});
-  if(!res.success){alert(res.message||'فشل جلب الباقات');return}
+  if(!res.success){
+    if(!silent)alert(res.message||'فشل جلب الباقات');
+    return;
+  }
   let profiles=res.profiles||[];
-  let dl=document.getElementById('profileList');dl.innerHTML=profiles.map(p=>`<option value="${p}">`).join('');
-  if(profiles.length)document.getElementById('packageInput').value=profiles[0];
-  alert('الباقات المتاحة:\n'+(profiles.join('\n')||'لا توجد باقات'));
+  routerProfiles=profiles;
+  if(profiles.length){
+    let current=document.getElementById('packageInput').value;
+    if(!profiles.includes(current)){
+      setPackageValue(profiles[0]);
+    }
+  }
+  if(!silent){
+    if(profiles.length===0){
+      alert('تم الاتصال بالراوتر ولكن لا توجد باقات.\nتأكد من إنشاء باقات في User Manager.');
+    }else{
+      openProfilePicker();
+    }
+  }
 }
 
 async function sendUsersToRouter(){
@@ -482,7 +657,7 @@ function askAndSavePDF(){
   let cols=parseInt(tpl.cols)||4,rows=parseInt(tpl.rows)||15;
   let per=cols*rows,totalPages=Math.ceil(total/per);
   let format=document.getElementById('cardFormatInput').value;
-  let dateText=(tpl.datePrefix||'')+getTodayFormatted();
+  let dateText=getTodayFormatted();
   area.innerHTML='';
   let counter=0;
   for(let p=1;p<=totalPages;p++){
