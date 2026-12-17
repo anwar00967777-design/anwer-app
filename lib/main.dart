@@ -8,8 +8,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-// ✅ استيراد مكتبة الأندرويد المخصصة
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 void main() => runApp(const AnwerNetApp());
 
@@ -43,33 +41,6 @@ class _WebAppScreenState extends State<WebAppScreen> {
       ..setBackgroundColor(const Color(0xFF0F172A))
       ..addJavaScriptChannel('MikroBridge', onMessageReceived: _handleJsMessage)
       ..loadFlutterAsset('assets/index.html');
-
-    // ✅ حل مشكلة اختيار الملفات: استخدام AndroidWebViewController
-    if (Platform.isAndroid) {
-      final androidController = _controller.platform as AndroidWebViewController;
-      androidController.setOnShowFileSelector(_androidFilePicker);
-    }
-  }
-
-  // ✅ دالة اختيار الملفات المخصصة لأندرويد
-  Future<List<String>> _androidFilePicker(FileSelectorParams params) async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.image,
-        allowMultiple: params.mode == FileSelectorMode.openMultiple,
-        withData: false,
-      );
-      if (result == null) return [];
-      final uris = <String>[];
-      for (final file in result.files) {
-        if (file.path != null) {
-          uris.add(Uri.file(file.path!).toString());
-        }
-      }
-      return uris;
-    } catch (e) {
-      return [];
-    }
   }
 
   Future<void> _handleJsMessage(JavaScriptMessage message) async {
@@ -110,6 +81,36 @@ class _WebAppScreenState extends State<WebAppScreen> {
           name: data['filename'] ?? 'ANWER-NET-Cards',
           onLayout: (format) async => bytes,
         );
+      } else if (action == 'pick_image') {
+        try {
+          final result = await FilePicker.platform.pickFiles(
+            type: FileType.image,
+            allowMultiple: false,
+            withData: true,
+          );
+          if (result == null || result.files.isEmpty) {
+            _sendToJs({'success': false, 'message': 'لم يتم اختيار صورة'});
+          } else {
+            final file = result.files.first;
+            Uint8List? bytes = file.bytes;
+            if (bytes == null && file.path != null) {
+              bytes = await File(file.path!).readAsBytes();
+            }
+            if (bytes == null) {
+              _sendToJs({'success': false, 'message': 'تعذر قراءة الصورة'});
+            } else {
+              final ext = (file.extension ?? 'png').toLowerCase();
+              final mime = (ext == 'jpg' || ext == 'jpeg') ? 'image/jpeg' : 'image/png';
+              _sendToJs({
+                'success': true,
+                'base64': base64Encode(bytes),
+                'mime': mime,
+              });
+            }
+          }
+        } catch (e) {
+          _sendToJs({'success': false, 'message': 'خطأ في اختيار الصورة: $e'});
+        }
       } else {
         _sendToJs({'success': false, 'message': 'أمر غير معروف: $action'});
       }
@@ -128,4 +129,210 @@ class _WebAppScreenState extends State<WebAppScreen> {
   }
 }
 
-// ... (باقي كود MikroTikApi و _RosConnection يبقى كما هو تماماً، لا حاجة لتغييره) ...
+class MikroTikApi {
+  static Future<Map<String, dynamic>> testConnection({
+    required String ip, required String user, required String pass,
+  }) async {
+    _RosConnection? conn;
+    try {
+      conn = await _RosConnection.connect(ip, 8728, user, pass);
+      await conn.sendCommand(['/system/identity/print']);
+      return {'success': true, 'message': 'تم الاتصال بالراوتر بنجاح'};
+    } catch (e) {
+      return {'success': false, 'message': 'فشل الاتصال بالراوتر: $e'};
+    } finally {
+      await conn?.close();
+    }
+  }
+
+  static Future<Map<String, dynamic>> getProfiles({
+    required String ip, required String user, required String pass,
+    bool useHotspot = false,
+  }) async {
+    _RosConnection? conn;
+    try {
+      conn = await _RosConnection.connect(ip, 8728, user, pass);
+      final path = useHotspot ? '/ip/hotspot/user/profile/print' : '/user-manager/profile/print';
+      final res = await conn.sendCommand([path]);
+      final profiles = <String>[];
+      for (final s in res) {
+        if (s.isNotEmpty && s.first == '!re') {
+          for (final w in s) {
+            if (w.startsWith('=name=')) {
+              final n = w.substring(6);
+              if (n.isNotEmpty && !profiles.contains(n)) profiles.add(n);
+            }
+          }
+        }
+      }
+      return {'success': true, 'profiles': profiles, 'message': 'تم جلب ${profiles.length} باقة'};
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    } finally {
+      await conn?.close();
+    }
+  }
+
+  static Future<Map<String, dynamic>> createUsers({
+    required String ip, required String user, required String pass,
+    required String profile, required List<Map<String, String>> users,
+    bool useHotspot = false,
+  }) async {
+    _RosConnection? conn;
+    try {
+      conn = await _RosConnection.connect(ip, 8728, user, pass);
+      final addPath = useHotspot ? '/ip/hotspot/user/add' : '/user-manager/user/add';
+      int ok = 0;
+      String lastError = '';
+      for (final u in users) {
+        final words = <String>[
+          addPath,
+          '=name=${u['user']}',
+          '=password=${u['pass']}',
+          if (profile.isNotEmpty) '=profile=$profile',
+        ];
+        final res = await conn.sendCommand(words);
+        bool trapped = false;
+        for (final s in res) {
+          if (s.isNotEmpty && s.first == '!trap') {
+            trapped = true;
+            final msg = s.where((w) => w.startsWith('=message='))
+                .map((w) => w.substring(9)).join(' ');
+            if (msg.isNotEmpty) lastError = msg;
+          }
+        }
+        if (!trapped) ok++;
+      }
+      if (ok == 0 && lastError.isNotEmpty) {
+        return {'success': false, 'message': 'فشل الإنشاء: $lastError'};
+      }
+      return {'success': true, 'message': 'تم إنشاء $ok كرت بنجاح في الراوتر'};
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    } finally {
+      await conn?.close();
+    }
+  }
+}
+
+class _RosConnection {
+  final Socket _socket;
+  final List<int> _buffer = [];
+  Completer<void>? _waiter;
+  late final StreamSubscription<Uint8List> _sub;
+
+  _RosConnection(this._socket) {
+    _sub = _socket.listen((data) {
+      _buffer.addAll(data);
+      if (_waiter != null && !_waiter!.isCompleted) _waiter!.complete();
+    }, onError: (e) {
+      if (_waiter != null && !_waiter!.isCompleted) _waiter!.completeError(e);
+    });
+  }
+
+  static Future<_RosConnection> connect(String ip, int port, String user, String pass) async {
+    final socket = await Socket.connect(ip, port, timeout: const Duration(seconds: 8));
+    final conn = _RosConnection(socket);
+
+    final first = await conn.sendCommand(['/login', '=name=$user', '=password=$pass']);
+    String challenge = '';
+    bool needChallenge = false;
+    for (final s in first) {
+      for (final w in s) {
+        if (w.startsWith('=ret=')) { challenge = w.substring(5); needChallenge = true; }
+      }
+      if (s.isNotEmpty && s.first == '!trap') {
+        throw Exception('اسم المستخدم أو كلمة المرور غير صحيحة');
+      }
+    }
+
+    if (needChallenge) {
+      final challengeBytes = _hexToBytes(challenge);
+      final digest = md5.convert([...utf8.encode(pass), ...challengeBytes]).bytes;
+      final response = '00${digest.map((b) => b.toRadixString(16).padLeft(2, '0')).join()}';
+      final second = await conn.sendCommand(['/login', '=name=$user', '=response=$response']);
+      for (final s in second) {
+        if (s.isNotEmpty && s.first == '!trap') {
+          throw Exception('اسم المستخدم أو كلمة المرور غير صحيحة');
+        }
+      }
+    }
+    return conn;
+  }
+
+  Future<List<List<String>>> sendCommand(List<String> words) async {
+    for (final w in words) _writeWord(w);
+    _socket.add([0]);
+    await _socket.flush();
+    final sentences = <List<String>>[];
+    while (true) {
+      final sentence = await _readSentence();
+      sentences.add(sentence);
+      if (sentence.isNotEmpty && (sentence.first == '!done' || sentence.first == '!fatal')) break;
+    }
+    return sentences;
+  }
+
+  void _writeWord(String word) {
+    final bytes = utf8.encode(word);
+    _socket.add(_encodeLen(bytes.length));
+    _socket.add(bytes);
+  }
+
+  List<int> _encodeLen(int len) {
+    if (len < 0x80) return [len];
+    if (len < 0x4000) return [(len >> 8) | 0x80, len & 0xFF];
+    if (len < 0x200000) return [(len >> 16) | 0xC0, (len >> 8) & 0xFF, len & 0xFF];
+    return [(len >> 24) | 0xE0, (len >> 16) & 0xFF, (len >> 8) & 0xFF, len & 0xFF];
+  }
+
+  Future<List<String>> _readSentence() async {
+    final words = <String>[];
+    while (true) {
+      final len = await _readLen();
+      if (len == 0) break;
+      final bytes = await _readBytes(len);
+      words.add(utf8.decode(bytes, allowMalformed: true));
+    }
+    return words;
+  }
+
+  Future<int> _readLen() async {
+    final first = (await _readBytes(1))[0];
+    if ((first & 0x80) == 0) return first;
+    if ((first & 0xC0) == 0x80) {
+      final b = await _readBytes(1);
+      return ((first & ~0xC0) << 8) + b[0];
+    }
+    if ((first & 0xE0) == 0xC0) {
+      final b = await _readBytes(2);
+      return ((first & ~0xE0) << 16) + (b[0] << 8) + b[1];
+    }
+    final b = await _readBytes(3);
+    return ((first & ~0xF0) << 24) + (b[0] << 16) + (b[1] << 8) + b[2];
+  }
+
+  Future<Uint8List> _readBytes(int count) async {
+    while (_buffer.length < count) {
+      _waiter = Completer<void>();
+      await _waiter!.future;
+      _waiter = null;
+    }
+    final out = Uint8List.fromList(_buffer.sublist(0, count));
+    _buffer.removeRange(0, count);
+    return out;
+  }
+
+  static List<int> _hexToBytes(String hex) {
+    final out = <int>[];
+    for (int i = 0; i < hex.length; i += 2) {
+      out.add(int.parse(hex.substring(i, i + 2), radix: 16));
+    }
+    return out;
+  }
+
+  Future<void> close() async {
+    await _sub.cancel();
+    await _socket.close();
+  }
+}
