@@ -53,7 +53,12 @@ class _WebAppScreenState extends State<WebAppScreen> {
 
     final action = data['action'];
     try {
-      if (action == 'get_profiles') {
+      if (action == 'test_connection') {
+        final res = await MikroTikApi.testConnection(
+          ip: data['ip'], user: data['user'], pass: data['pass'],
+        );
+        _sendToJs(res);
+      } else if (action == 'get_profiles') {
         final res = await MikroTikApi.getProfiles(
           ip: data['ip'], user: data['user'], pass: data['pass'],
           useHotspot: data['useHotspot'] == true,
@@ -94,6 +99,21 @@ class _WebAppScreenState extends State<WebAppScreen> {
 }
 
 class MikroTikApi {
+  static Future<Map<String, dynamic>> testConnection({
+    required String ip, required String user, required String pass,
+  }) async {
+    _RosConnection? conn;
+    try {
+      conn = await _RosConnection.connect(ip, 8728, user, pass);
+      await conn.sendCommand(['/system/identity/print']);
+      return {'success': true, 'message': 'تم الاتصال بالراوتر بنجاح'};
+    } catch (e) {
+      return {'success': false, 'message': 'فشل الاتصال بالراوتر: $e'};
+    } finally {
+      await conn?.close();
+    }
+  }
+
   static Future<Map<String, dynamic>> getProfiles({
     required String ip, required String user, required String pass,
     bool useHotspot = false,
@@ -191,7 +211,7 @@ class _RosConnection {
         if (w.startsWith('=ret=')) { challenge = w.substring(5); needChallenge = true; }
       }
       if (s.isNotEmpty && s.first == '!trap') {
-        throw Exception('فشل تسجيل الدخول: ${s.join(' ')}');
+        throw Exception('اسم المستخدم أو كلمة المرور غير صحيحة');
       }
     }
 
@@ -202,7 +222,7 @@ class _RosConnection {
       final second = await conn.sendCommand(['/login', '=name=$user', '=response=$response']);
       for (final s in second) {
         if (s.isNotEmpty && s.first == '!trap') {
-          throw Exception('فشل تسجيل الدخول: ${s.join(' ')}');
+          throw Exception('اسم المستخدم أو كلمة المرور غير صحيحة');
         }
       }
     }
