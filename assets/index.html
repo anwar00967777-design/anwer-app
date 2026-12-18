@@ -47,16 +47,11 @@ h1{font-size:28px;margin-bottom:5px}
 .template-item-info{flex:1;margin:0 10px}.template-item-info h4{font-size:14px;margin-bottom:3px}.template-item-info span{font-size:11px;color:#94A3B8}
 .template-item-actions{display:flex;gap:5px}.template-item-actions button{color:#fff;border:none;padding:6px 10px;border-radius:5px;cursor:pointer;font-size:12px;font-weight:bold}
 .btn-edit-tpl{background:#F59E0B}.btn-delete-tpl{background:#EF4444}
-#a4-preview-area{display:flex;flex-direction:column;align-items:center;gap:20px;padding-bottom:80px}
+#a4-preview-area{display:flex;flex-direction:column;align-items:center;gap:20px;padding-bottom:80px;width:100%}
 .a4-paper{background:#fff;color:#000;width:210mm;height:297mm;padding:2mm;display:grid;gap:1mm;box-shadow:0 5px 15px rgba(0,0,0,.5);position:relative;transform-origin:top center;transform:scale(.45);margin-bottom:-160mm;overflow:hidden}
 #print-screen.preview-mode .header,#print-screen.preview-mode .control-panel,#print-screen.preview-mode .bottom-buttons{display:none!important}
 .floating-actions{display:none;position:fixed;bottom:10px;left:50%;transform:translateX(-50%);width:95%;max-width:400px;background:rgba(30,41,59,.96);padding:10px;border-radius:15px;gap:10px;z-index:1000;box-shadow:0 5px 20px rgba(0,0,0,.6)}
 #print-screen.preview-mode .floating-actions{display:flex}
-body.exporting-pdf{overflow:hidden!important;width:210mm}
-body.exporting-pdf .a4-paper{transform:scale(1)!important;margin-bottom:0!important;page-break-after:always}
-body.exporting-pdf .preview-note{display:none!important}
-body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
-
 .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:2000;align-items:center;justify-content:center;padding:15px}
 .modal-box{background:#1E293B;border:1px solid #475569;border-radius:15px;width:100%;max-width:400px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.8)}
 .modal-header{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;border-bottom:1px solid #334155;background:#0F172A}
@@ -69,12 +64,10 @@ body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
 .picker-item-info{flex:1}
 .picker-item-info strong{font-size:15px;display:block}
 .picker-item-info span{font-size:11px;color:#CBD5E1}
-
 .profile-select-box{flex:1;display:flex;align-items:center;justify-content:space-between;background:#334155;border:1px solid #475569;border-radius:8px;padding:11px 12px;cursor:pointer;user-select:none}
 .profile-select-box:active{background:#475569}
 .profile-select-box span:first-child{font-size:14px;color:#fff}
 .profile-select-box span:last-child{font-size:14px;color:#94A3B8}
-
 #progressOverlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:3000;align-items:center;justify-content:center;padding:15px}
 .progress-box{background:#1E293B;border:1px solid #475569;border-radius:15px;width:100%;max-width:340px;padding:25px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.8)}
 .progress-icon{font-size:45px;color:#3B82F6;margin-bottom:15px;display:block}
@@ -84,6 +77,15 @@ body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
 #progressText{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:bold;color:#fff;font-size:15px;text-shadow:0 1px 2px rgba(0,0,0,.5)}
 #progressDetail{color:#94A3B8;font-size:13px;margin-bottom:5px}
 .progress-warning{color:#F59E0B;font-size:11px;margin-top:10px}
+
+/* وضع التصدير - إصلاح pdf */
+body.exporting-pdf{overflow:visible!important;width:210mm;background:#fff;padding:0;margin:0;display:block}
+body.exporting-pdf .screen{display:none!important}
+body.exporting-pdf #a4-preview-area{display:block!important;width:210mm!important;padding:0!important;margin:0!important;background:#fff!important;gap:0!important}
+body.exporting-pdf .a4-paper{transform:scale(1)!important;margin-bottom:0!important;box-shadow:none!important;page-break-after:always;break-after:page;width:210mm!important;height:297mm!important;border:none!important}
+body.exporting-pdf .preview-note{display:none!important}
+body.exporting-pdf .voucher-card{border:1px solid #000!important}
+body.exporting-pdf .data-overlay,body.exporting-pdf .date-overlay{border:none!important;background:transparent!important}
 </style>
 </head>
 <body>
@@ -182,7 +184,7 @@ body.exporting-pdf #a4-preview-area{gap:0;padding-bottom:0}
 
     <div class="row-inputs"><div style="flex:100%"><label>نمط الكرت</label><select id="cardFormatInput" onchange="resetPreview()"><option value="username_only">اسم مستخدم فقط</option><option value="username_password">اسم مستخدم + كلمة سر</option></select></div></div>
     <div class="row-inputs">
-      <div><label>البادئة</label><input type="text" id="prefixText" placeholder="مثال: 2"></div>
+      <div><label>البادئة</label><input type="text" id="prefixText" placeholder="مثال: 3"></div>
       <div><label>اللاحقة</label><input type="text" id="suffixText" placeholder="مثال: -VIP"></div>
     </div>
     <div class="row-inputs"><div style="flex:100%;display:flex;align-items:center;gap:10px"><input type="checkbox" id="useHotspotChk" style="width:20px;height:20px"><label for="useHotspotChk" style="margin:0;color:#fff">إنشاء في Hotspot بدلاً من User Manager</label></div></div>
@@ -249,7 +251,8 @@ window.onCreateProgress = function(current, total){
   document.getElementById('progressDetail').innerText = current + ' من ' + total + ' كرت';
 };
 
-function showProgressOverlay(){
+function showProgressOverlay(titleText){
+  document.querySelector('.progress-title').innerText = titleText || 'جاري إنشاء الكروت في الراوتر...';
   document.getElementById('progressOverlay').style.display='flex';
   document.getElementById('progressBar').style.width='0%';
   document.getElementById('progressText').innerText='0%';
@@ -332,6 +335,17 @@ function closeModal(){
 function getTodayFormatted(){
   let d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');
   return `${y}/${m}/${day}`;
+}
+
+function getTimestampForFile(){
+  let d=new Date();
+  let y=d.getFullYear();
+  let m=String(d.getMonth()+1).padStart(2,'0');
+  let day=String(d.getDate()).padStart(2,'0');
+  let h=String(d.getHours()).padStart(2,'0');
+  let min=String(d.getMinutes()).padStart(2,'0');
+  let sec=String(d.getSeconds()).padStart(2,'0');
+  return `${y}${m}${day}-${h}${min}${sec}`;
 }
 
 function generateRandomNumber(len){
@@ -609,14 +623,59 @@ function generateBatch(){
   let total=parseInt(document.getElementById('totalCardsInput').value)||1;
   let prefix=document.getElementById('prefixText').value;
   let suffix=document.getElementById('suffixText').value;
-  let format=document.getElementById('cardFormatInput').value;
-  currentBatchUsers=[];
-  for(let i=0;i<total;i++){
-    let u=prefix+generateRandomNumber(tpl.usernameLength)+suffix;
-    let p=format==='username_only'?u:(prefix+generateRandomNumber(tpl.usernameLength)+suffix);
-    currentBatchUsers.push({user:u,pass:p});
+
+  let counterKey = 'anwer_seq_' + prefix + '_' + suffix + '_' + tpl.usernameLength;
+
+  let startCounter;
+  if (localStorage.getItem(counterKey) === null) {
+    startCounter = Math.floor(Math.random() * 400000000) + 500000000;
+  } else {
+    startCounter = parseInt(localStorage.getItem(counterKey));
   }
+
+  currentBatchUsers = [];
+  const usedSet = new Set();
+
+  for (let i = 0; i < total; i++) {
+    let numStr;
+    do {
+      startCounter++;
+      numStr = startCounter.toString().padStart(tpl.usernameLength, '0');
+      if (numStr.length > tpl.usernameLength) {
+        numStr = numStr.slice(-tpl.usernameLength);
+      }
+    } while (usedSet.has(numStr));
+    usedSet.add(numStr);
+
+    let u = prefix + numStr + suffix;
+    let p = u;
+    currentBatchUsers.push({user: u, pass: p});
+  }
+
+  localStorage.setItem(counterKey, startCounter.toString());
   return true;
+}
+
+function buildPagesIn(area, tpl, format, dateText){
+  area.innerHTML='';
+  let total=currentBatchUsers.length;
+  let cols=parseInt(tpl.cols)||4,rows=parseInt(tpl.rows)||15;
+  let per=cols*rows,totalPages=Math.ceil(total/per);
+  let counter=0;
+  for(let p=1;p<=totalPages;p++){
+    let page=document.createElement('div');page.className='a4-paper';
+    page.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+    page.style.gridTemplateRows=`repeat(${rows},1fr)`;
+    for(let i=0;i<per&&counter<total;i++,counter++){
+      let u=currentBatchUsers[counter];
+      let text=format==='username_only'?u.user:`U: ${u.user}<br>P: ${u.pass}`;
+      let card=document.createElement('div');card.className='voucher-card';
+      card.innerHTML=`<img src="${tpl.bgUrl}" class="card-bg-img"><div class="data-overlay" style="top:${tpl.dataY}%;left:${tpl.dataX}%;transform:translate(-50%,-50%) scale(${tpl.dataScale})">${text}</div><div class="date-overlay" style="top:${tpl.dateY}%;left:${tpl.dateX}%;transform:translate(-50%,-50%) scale(${tpl.dateScale})">${dateText}</div>`;
+      page.appendChild(card);
+    }
+    area.appendChild(page);
+  }
+  return totalPages;
 }
 
 function generatePreview(){
@@ -624,71 +683,57 @@ function generatePreview(){
   if(!tpl){alert('اختر قالباً أولاً من الأعلى');return}
   if(!generateBatch())return;
   document.getElementById('print-screen').classList.add('preview-mode');
-  let area=document.getElementById('a4-preview-area');area.innerHTML='';
-  let total=currentBatchUsers.length;
-  let cols=parseInt(tpl.cols)||4,rows=parseInt(tpl.rows)||15;
-  let per=cols*rows,totalPages=Math.ceil(total/per);
   let format=document.getElementById('cardFormatInput').value;
   let dateText=getTodayFormatted();
-  let page=document.createElement('div');page.className='a4-paper';
-  page.style.gridTemplateColumns=`repeat(${cols},1fr)`;page.style.gridTemplateRows=`repeat(${rows},1fr)`;
-  for(let i=0;i<per&&i<total;i++){
-    let u=currentBatchUsers[i];
-    let text=format==='username_only'?u.user:`U: ${u.user}<br>P: ${u.pass}`;
-    let card=document.createElement('div');card.className='voucher-card';
-    card.innerHTML=`<img src="${tpl.bgUrl}" class="card-bg-img"><div class="data-overlay" style="top:${tpl.dataY}%;left:${tpl.dataX}%;transform:translate(-50%,-50%) scale(${tpl.dataScale})">${text}</div><div class="date-overlay" style="top:${tpl.dateY}%;left:${tpl.dateX}%;transform:translate(-50%,-50%) scale(${tpl.dateScale})">${dateText}</div>`;
-    page.appendChild(card);
-  }
-  area.appendChild(page);
+  let totalPages=buildPagesIn(document.getElementById('a4-preview-area'),tpl,format,dateText);
   let note=document.createElement('p');note.className='preview-note';note.style.cssText='color:#94A3B8;text-align:center;margin-top:10px';
-  note.innerText=`معاينة الصفحة 1 من ${totalPages}`;area.appendChild(note);
+  note.innerText=`معاينة الصفحة 1 من ${totalPages}`;document.getElementById('a4-preview-area').appendChild(note);
 }
 
+// ✅ التصدير الصحيح: نستخدم نفس منطقة المعاينة مع كلاس exporting-pdf
 async function generatePDFDataUri(tpl){
-  return new Promise((resolve) => {
-    let tempContainer = document.createElement('div');
-    tempContainer.style.cssText = 'position:fixed;top:0;left:0;width:210mm;z-index:-9999;opacity:0.01;pointer-events:none;';
-    document.body.appendChild(tempContainer);
+  return new Promise(async (resolve) => {
+    showProgressOverlay('جاري تجهيز ملف PDF...');
+    document.getElementById('progressBar').style.width = '100%';
+    document.getElementById('progressText').innerText = 'PDF';
 
-    let total=currentBatchUsers.length;
-    let cols=parseInt(tpl.cols)||4,rows=parseInt(tpl.rows)||15;
-    let per=cols*rows,totalPages=Math.ceil(total/per);
-    let format=document.getElementById('cardFormatInput').value;
-    let dateText=getTodayFormatted();
+    let area = document.getElementById('a4-preview-area');
+    let format = document.getElementById('cardFormatInput').value;
+    let dateText = getTodayFormatted();
+    buildPagesIn(area, tpl, format, dateText);
 
-    let counter=0;
-    for(let p=1;p<=totalPages;p++){
-      let page=document.createElement('div');
-      page.className='a4-paper';
-      page.style.cssText='transform:scale(1)!important;margin-bottom:0!important;page-break-after:always;';
-      page.style.gridTemplateColumns=`repeat(${cols},1fr)`;
-      page.style.gridTemplateRows=`repeat(${rows},1fr)`;
-      for(let i=0;i<per&&counter<total;i++,counter++){
-        let u=currentBatchUsers[counter];
-        let text=format==='username_only'?u.user:`U: ${u.user}<br>P: ${u.pass}`;
-        let card=document.createElement('div');
-        card.className='voucher-card';
-        card.innerHTML=`<img src="${tpl.bgUrl}" class="card-bg-img"><div class="data-overlay" style="top:${tpl.dataY}%;left:${tpl.dataX}%;transform:translate(-50%,-50%) scale(${tpl.dataScale})">${text}</div><div class="date-overlay" style="top:${tpl.dateY}%;left:${tpl.dateX}%;transform:translate(-50%,-50%) scale(${tpl.dateScale})">${dateText}</div>`;
-        page.appendChild(card);
-      }
-      tempContainer.appendChild(page);
-    }
+    document.body.classList.add('exporting-pdf');
 
-    setTimeout(()=>{
-      html2pdf().set({
-        margin:0,
-        filename:'temp.pdf',
-        image:{type:'jpeg',quality:.98},
-        html2canvas:{scale:2.5,useCORS:true,scrollY:0,scrollX:0},
-        jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
-      }).from(tempContainer).outputPdf('datauristring').then(pdfData=>{
-        document.body.removeChild(tempContainer);
-        resolve(pdfData);
-      }).catch(err=>{
-        document.body.removeChild(tempContainer);
-        resolve(null);
-      });
-    },1500);
+    // انتظار تحميل كل الصور
+    const imgs = Array.from(area.querySelectorAll('img'));
+    await Promise.all(imgs.map(img => (img.complete && img.naturalWidth > 0) ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })));
+    await new Promise(r => setTimeout(r, 500));
+
+    html2pdf().set({
+      margin:0,
+      filename:'temp.pdf',
+      image:{type:'jpeg',quality:0.98},
+      html2canvas:{
+        scale:2,
+        useCORS:true,
+        allowTaint:true,
+        backgroundColor:'#ffffff',
+        scrollX:0,
+        scrollY:0
+      },
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait'},
+      pagebreak:{mode:['css','legacy'],avoid:['.voucher-card']}
+    }).from(area).outputPdf('datauristring').then(pdfData=>{
+      document.body.classList.remove('exporting-pdf');
+      hideProgressOverlay();
+      // إعادة بناء المعاينة لوضعها الطبيعي
+      generatePreview();
+      resolve(pdfData);
+    }).catch(err=>{
+      document.body.classList.remove('exporting-pdf');
+      hideProgressOverlay();
+      resolve(null);
+    });
   });
 }
 
@@ -696,9 +741,10 @@ async function askAndSavePDF(){
   let tpl=getSelectedTemplate();if(!tpl){alert('اختر قالباً أولاً');return}
   let total=parseInt(document.getElementById('totalCardsInput').value)||1;
   if(currentBatchUsers.length!==total){if(!generateBatch())return}
-  let fileName=prompt('اسم ملف PDF:','كروت-ANWER-NET');
+  let defaultName = 'كروت-ANWER-NET-' + getTimestampForFile();
+  let fileName=prompt('اسم ملف PDF:', defaultName);
   if(fileName===null)return;
-  if(!fileName.trim())fileName='كروت-ANWER-NET';
+  if(!fileName.trim())fileName=defaultName;
 
   let pdfDataUri = await generatePDFDataUri(tpl);
   if(!pdfDataUri){alert('فشل توليد ملف PDF');return}
@@ -730,9 +776,10 @@ async function sendUsersToRouter(){
   let pdfDataUri = await generatePDFDataUri(tpl);
   if(!pdfDataUri){alert('فشل توليد ملف PDF');return}
 
-  let fileName = prompt('اسم ملف PDF:', 'كروت-ANWER-NET');
+  let defaultName = 'كروت-ANWER-NET-' + getTimestampForFile();
+  let fileName = prompt('اسم ملف PDF:', defaultName);
   if(fileName === null) return;
-  if(!fileName.trim()) fileName = 'كروت-ANWER-NET';
+  if(!fileName.trim()) fileName = defaultName;
 
   let saveRes = await callNative('save_pdf', {
     base64: pdfDataUri,
@@ -746,7 +793,7 @@ async function sendUsersToRouter(){
 
   let savedPath = saveRes.path;
 
-  showProgressOverlay();
+  showProgressOverlay('جاري إنشاء الكروت في الراوتر...');
   window.onCreateProgress(0, currentBatchUsers.length);
 
   let res = await callNative('create_users', {
@@ -763,6 +810,8 @@ async function sendUsersToRouter(){
   if(res.success){
     alert('✅ ' + res.message + '\n\nسيتم الآن فتح ملف PDF للمعاينة.');
     await callNative('open_pdf', { path: savedPath });
+    currentBatchUsers = [];
+    resetPreview();
   } else {
     alert('❌ ' + (res.message || 'فشل الإنشاء'));
   }
