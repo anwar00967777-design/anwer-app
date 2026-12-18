@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:printing/printing.dart';
+import 'package:open_filex/open_filex.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 void main() => runApp(const AnwerNetApp());
@@ -73,14 +73,55 @@ class _WebAppScreenState extends State<WebAppScreen> {
           profile: data['profile'] ?? 'default',
           users: users,
           useHotspot: data['useHotspot'] == true,
+          onProgress: (current, total) {
+            _controller.runJavaScript('window.onCreateProgress($current, $total);');
+          },
         );
         _sendToJs(res);
       } else if (action == 'save_pdf') {
-        final bytes = base64Decode((data['base64'] as String).split(',').last);
-        await Printing.layoutPdf(
-          name: data['filename'] ?? 'ANWER-NET-Cards',
-          onLayout: (format) async => bytes,
-        );
+        try {
+          final base64String = data['base64'] as String;
+          final bytes = base64Decode(base64String.split(',').last);
+          final fileName = data['filename'] ?? 'ANWER-NET-Cards';
+
+          String? outputFile = await FilePicker.platform.saveFile(
+            dialogTitle: 'اختر مكان حفظ ملف PDF',
+            fileName: '$fileName.pdf',
+            type: FileType.custom,
+            allowedExtensions: ['pdf'],
+            bytes: bytes,
+          );
+
+          if (outputFile != null) {
+            try {
+              final file = File(outputFile);
+              if (!await file.exists()) {
+                await file.writeAsBytes(bytes);
+              }
+            } catch (_) {}
+
+            _sendToJs({
+              'success': true,
+              'message': 'تم حفظ الملف بنجاح',
+              'path': outputFile,
+            });
+          } else {
+            _sendToJs({'success': false, 'message': 'تم إلغاء الحفظ'});
+          }
+        } catch (e) {
+          _sendToJs({'success': false, 'message': 'خطأ في حفظ الملف: $e'});
+        }
+      } else if (action == 'open_pdf') {
+        try {
+          final path = data['path'] as String;
+          final result = await OpenFilex.open(path);
+          _sendToJs({
+            'success': result.type == ResultType.done,
+            'message': result.message ?? 'تم فتح الملف',
+          });
+        } catch (e) {
+          _sendToJs({'success': false, 'message': 'تعذر فتح الملف: $e'});
+        }
       } else if (action == 'pick_image') {
         try {
           final result = await FilePicker.platform.pickFiles(
@@ -145,7 +186,6 @@ class MikroTikApi {
     }
   }
 
-  // ✅ دالة محدثة تدعم RouterOS v6 و v7
   static Future<Map<String, dynamic>> getProfiles({
     required String ip, required String user, required String pass,
     bool useHotspot = false,
@@ -153,13 +193,11 @@ class MikroTikApi {
     _RosConnection? conn;
     try {
       conn = await _RosConnection.connect(ip, 8728, user, pass);
-
-      // تحديد المسارات الصحيحة حسب إصدار RouterOS
       final List<String> paths = useHotspot
           ? ['/ip/hotspot/user/profile/print']
           : [
-              '/tool/user-manager/profile/print', // RouterOS v6 (الإصدار لديك 6.49.23)
-              '/user-manager/profile/print',       // RouterOS v7 (احتياطي)
+              '/tool/user-manager/profile/print',
+              '/user-manager/profile/print',
             ];
 
       List<List<String>> res = [];
@@ -168,14 +206,12 @@ class MikroTikApi {
 
       for (final path in paths) {
         res = await conn.sendCommand([path]);
-        // إذا وجدنا أي عنصر '!re' نعتبر المسار صحيحاً ونتوقف
         final hasData = res.any((s) => s.isNotEmpty && s.first == '!re');
         if (hasData) {
           usedPath = path;
           foundData = true;
           break;
         }
-        // إذا كان المسار خاطئاً، الراوتر قد يعيد '!trap' أو '!done' فارغاً
         usedPath = path;
       }
 
@@ -205,57 +241,93 @@ class MikroTikApi {
     }
   }
 
-  // ✅ دالة محدثة لإنشاء المستخدمين تدعم RouterOS v6 و v7
   static Future<Map<String, dynamic>> createUsers({
     required String ip, required String user, required String pass,
     required String profile, required List<Map<String, String>> users,
     bool useHotspot = false,
+    void Function(int current, int total)? onProgress,
   }) async {
     _RosConnection? conn;
     try {
       conn = await _RosConnection.connect(ip, 8728, user, pass);
 
-      // المسارات لإنشاء المستخدم
-      final List<String> addPaths = useHotspot
-          ? ['/ip/hotspot/user/add']
-          : [
-              '/tool/user-manager/user/add', // RouterOS v6
-              '/user-manager/user/add',       // RouterOS v7
-            ];
-
-      String addPath = addPaths.first;
-      if (!useHotspot) {
-        // اختبار المسار الصحيح بجلب أول مستخدم
-        for (final p in addPaths) {
-          final testRes = await conn.sendCommand([
-            p.replaceAll('/add', '/print'), '?name=__test__',
-          ]);
-          final isTrap = testRes.any((s) => s.isNotEmpty && s.first == '!trap');
-          if (!isTrap) { addPath = p; break; }
-        }
-      }
-
       int ok = 0;
       String lastError = '';
+      final total = users.length;
 
-      for (final u in users) {
-        final words = <String>[
-          addPath,
-          '=name=${u['user']}',
-          '=password=${u['pass']}',
-          if (profile.isNotEmpty) '=profile=$profile',
-        ];
-        final res = await conn.sendCommand(words);
-        bool trapped = false;
-        for (final s in res) {
-          if (s.isNotEmpty && s.first == '!trap') {
-            trapped = true;
-            final msg = s.where((w) => w.startsWith('=message='))
-                .map((w) => w.substring(9)).join(' ');
-            if (msg.isNotEmpty) lastError = msg;
+      String customerName = '';
+      if (!useHotspot) {
+        try {
+          final custRes = await conn.sendCommand(['/tool/user-manager/customer/print']);
+          for (final s in custRes) {
+            if (s.isNotEmpty && s.first == '!re') {
+              for (final w in s) {
+                if (w.startsWith('=name=')) {
+                  customerName = w.substring(6);
+                  break;
+                }
+              }
+              if (customerName.isNotEmpty) break;
+            }
+          }
+        } catch (_) {}
+        if (customerName.isEmpty) customerName = 'admin';
+      }
+
+      for (int i = 0; i < total; i++) {
+        final u = users[i];
+
+        if (useHotspot) {
+          final words = <String>[
+            '/ip/hotspot/user/add',
+            '=name=${u['user']}',
+            '=password=${u['pass']}',
+            if (profile.isNotEmpty) '=profile=$profile',
+          ];
+          final res = await conn.sendCommand(words);
+          bool trapped = false;
+          for (final s in res) {
+            if (s.isNotEmpty && s.first == '!trap') {
+              trapped = true;
+              final msg = s.where((w) => w.startsWith('=message='))
+                  .map((w) => w.substring(9)).join(' ');
+              if (msg.isNotEmpty) lastError = msg;
+            }
+          }
+          if (!trapped) ok++;
+        } else {
+          final addWords = <String>[
+            '/tool/user-manager/user/add',
+            '=name=${u['user']}',
+            '=password=${u['pass']}',
+          ];
+          final addRes = await conn.sendCommand(addWords);
+          bool trapped = false;
+          for (final s in addRes) {
+            if (s.isNotEmpty && s.first == '!trap') {
+              trapped = true;
+              final msg = s.where((w) => w.startsWith('=message='))
+                  .map((w) => w.substring(9)).join(' ');
+              if (msg.isNotEmpty) lastError = msg;
+            }
+          }
+
+          if (!trapped) {
+            ok++;
+            if (profile.isNotEmpty) {
+              try {
+                await conn.sendCommand([
+                  '/tool/user-manager/user/create-and-activate-profile',
+                  '=customer=$customerName',
+                  '=numbers=${u['user']}',
+                  '=profile=$profile',
+                ]);
+              } catch (_) {}
+            }
           }
         }
-        if (!trapped) ok++;
+
+        onProgress?.call(i + 1, total);
       }
 
       if (ok == 0 && lastError.isNotEmpty) {
