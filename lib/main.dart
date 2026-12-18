@@ -241,6 +241,7 @@ class MikroTikApi {
     }
   }
 
+  // ✅ دالة محدثة لإنشاء المستخدمين متوافقة مع RouterOS 6.49.24
   static Future<Map<String, dynamic>> createUsers({
     required String ip, required String user, required String pass,
     required String profile, required List<Map<String, String>> users,
@@ -255,7 +256,8 @@ class MikroTikApi {
       String lastError = '';
       final total = users.length;
 
-      String customerName = '';
+      // كشف اسم العميل (customer) في User Manager
+      String customerName = 'admin';
       if (!useHotspot) {
         try {
           final custRes = await conn.sendCommand(['/tool/user-manager/customer/print']);
@@ -296,10 +298,14 @@ class MikroTikApi {
           }
           if (!trapped) ok++;
         } else {
+          // الخطوة 1: إنشاء المستخدم بالمعاملات الصحيحة لـ RouterOS v6
           final addWords = <String>[
             '/tool/user-manager/user/add',
-            '=name=${u['user']}',
+            '=customer=$customerName',
+            '=username=${u['user']}',
             '=password=${u['pass']}',
+            '=shared-users=1',
+            '=disabled=no',
           ];
           final addRes = await conn.sendCommand(addWords);
           bool trapped = false;
@@ -314,15 +320,18 @@ class MikroTikApi {
 
           if (!trapped) {
             ok++;
+            // الخطوة 2: تعيين الباقة للمستخدم بأمر منفصل
             if (profile.isNotEmpty) {
               try {
                 await conn.sendCommand([
                   '/tool/user-manager/user/create-and-activate-profile',
                   '=customer=$customerName',
-                  '=numbers=${u['user']}',
                   '=profile=$profile',
+                  '=numbers=${u['user']}',
                 ]);
-              } catch (_) {}
+              } catch (_) {
+                // نتجاهل فشل تعيين الباقة، المستخدم على الأقل تم إنشاؤه
+              }
             }
           }
         }
