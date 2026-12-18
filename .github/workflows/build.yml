@@ -29,12 +29,19 @@ jobs:
         flutter create --project-name anwer_app --platforms=android /tmp/anwer_app
         cp -r /tmp/anwer_app/android ./android
 
-    - name: Fix SDK versions and permissions
+    - name: Fix SDK versions, Kotlin version and permissions
       run: |
+        # تحديث إصدار Kotlin إلى 1.9.24 (أو أحدث) لحل مشكلة التعارض
+        sed -i 's/id "org.jetbrains.kotlin.android" version ".*" apply false/id "org.jetbrains.kotlin.android" version "1.9.24" apply false/' android/settings.gradle
+        sed -i 's/ext.kotlin_version = ".*"/ext.kotlin_version = "1.9.24"/' android/build.gradle
+
+        # تحديث إصدارات Android SDK
         sed -i 's/compileSdkVersion flutter.compileSdkVersion/compileSdkVersion 34/' android/app/build.gradle
         sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 34/' android/app/build.gradle
         sed -i 's/targetSdkVersion flutter.targetSdkVersion/targetSdkVersion 34/' android/app/build.gradle
         sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 34/' android/app/build.gradle
+
+        # إضافة الصلاحيات المطلوبة
         sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>\n    <application android:usesCleartextTraffic="true"|' android/app/src/main/AndroidManifest.xml
 
     - name: Get dependencies
